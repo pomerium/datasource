@@ -111,16 +111,6 @@ func (srv *Server) serveHTTP(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	})
 
-	recordLookup[MicrosoftASNumber] = nil
-	eg.Go(func() error {
-		azureRanges, err := FetchAzureIPRanges(ctx)
-		if err != nil {
-			return fmt.Errorf("error fetching azure ip ranges: %w", err)
-		}
-		recordLookup[MicrosoftASNumber] = RecordsFromAzureIPRanges(azureRanges)
-		return err
-	})
-
 	recordLookup[GitHubASNumber] = nil
 	eg.Go(func() error {
 		githubMeta, err := FetchGitHubMeta(ctx, transport.Client(), DefaultGitHubMetaURL)

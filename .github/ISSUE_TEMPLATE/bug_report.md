@@ -9,20 +9,21 @@ about: Let us know about a bug!
 
 ## How'd it happen?
 
-1. Ran `x`
-2. Clicked `y`
-3. Saw error `z`
+1. Ran `pomerium-datasource ...`
+2. Saw error `z`
 
 ## What's your environment like?
 
-- Pomerium version (retrieve with `pomerium --version`):
+- pomerium-datasource version (retrieve with `pomerium-datasource --version`):
+- Data source (e.g. `bamboohr`, `directory`, `fleetdm`, `ip2location`, `well-known-ips`, `zenefits`, `blob`):
+- How you're running it (Docker image tag, binary, Kubernetes, etc.):
 - Server Operating System/Architecture/Cloud:
 
-## What's your config.yaml?
+## What command and flags did you run?
 
-```config.yaml
-# Paste your configs here
-# Be sure to scrub any sensitive values
+```shell
+# Paste the command line or environment variables here
+# Be sure to scrub any sensitive values (API keys, tokens, client secrets)
 ```
 
 ## What did you see in the logs?
