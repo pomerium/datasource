@@ -15,12 +15,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Git info
-        id: git
+      - name: Find latest tag
+        id: latestTag
         run: |
           LATEST_TAG=$(git tag | grep -vi 'rc' | sort --version-sort | tail -1)
           echo "tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Docker meta
         id: meta
@@ -33,7 +32,7 @@ jobs:
             latest=false
           tags: |
             type=ref,event=tag
-            type=raw,value=latest,enable=${{ steps.git.outputs.tag == github.ref_name }}
+            type=raw,value=latest,enable=${{ steps.latestTag.outputs.tag == github.ref_name }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
@@ -63,6 +62,3 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VERSION=${{ github.ref_name }}
-            GITCOMMIT=${{ steps.git.outputs.short_sha }}

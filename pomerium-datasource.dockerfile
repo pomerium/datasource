@@ -7,12 +7,8 @@ COPY Makefile ./Makefile
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY ./cmd/ ./cmd/
-COPY ./internal/ ./internal/
-COPY ./pkg/ ./pkg/
-ARG VERSION
-ARG GITCOMMIT
-RUN make build ${VERSION:+VERSION=$VERSION} ${GITCOMMIT:+GITCOMMIT=$GITCOMMIT}
+COPY . .
+RUN make build
 
 FROM gcr.io/distroless/base-debian12:debug@sha256:0a5b69081973d7069cbeab49c24851dd517887767e934fc8e6f808ea08770ef4
 

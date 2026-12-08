@@ -3,9 +3,16 @@ package server
 import (
 	"fmt"
 	"net/http"
-
-	"github.com/pomerium/datasource/internal/version"
+	runtimedebug "runtime/debug"
 )
+
+var userAgent = func() string {
+	version := "(unknown)"
+	if info, ok := runtimedebug.ReadBuildInfo(); ok {
+		version = info.Main.Version
+	}
+	return "pomerium-datasource/" + version
+}()
 
 type transport struct {
 	token string
@@ -15,7 +22,7 @@ type transport struct {
 // RoundTrip executes a single HTTP transaction
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", t.token))
-	req.Header.Set("User-Agent", fmt.Sprintf("%s/%s", version.ProjectName, version.Version))
+	req.Header.Set("User-Agent", userAgent)
 	return t.rt.RoundTrip(req)
 }
 

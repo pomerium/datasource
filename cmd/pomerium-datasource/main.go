@@ -4,22 +4,23 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
-
-	"github.com/pomerium/datasource/internal/version"
 )
 
 func main() {
 	logger := makeLogger()
 
 	rootCmd := &cobra.Command{
-		Use:     "pomerium-datasource",
-		Version: version.FullVersion(),
+		Use: "pomerium-datasource",
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		rootCmd.Version = info.Main.Version
 	}
 	rootCmd.AddCommand(
 		bambooCommand(logger),

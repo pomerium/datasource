@@ -6,22 +6,8 @@ PKG := github.com/pomerium/datasource
 BUILDDIR := ${PREFIX}/dist
 BINDIR := ${PREFIX}/bin
 
-VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null || echo v0.0.0)
-GITCOMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null)
-BUILDMETA:=
-GITUNTRACKEDCHANGES := $(shell git status --porcelain --untracked-files=no 2>/dev/null)
-ifneq ($(GITUNTRACKEDCHANGES),)
-	BUILDMETA := dirty
-endif
-
-CTIMEVAR=-X $(PKG)/internal/version.Version=$(VERSION) \
-	-X $(PKG)/internal/version.GitCommit=$(GITCOMMIT) \
-	-X $(PKG)/internal/version.BuildMeta=$(BUILDMETA) \
-	-X $(PKG)/internal/version.ProjectName=$(NAME) \
-	-X $(PKG)/internal/version.ProjectURL=$(PKG)
-
 GO ?= "go"
-GO_LDFLAGS=-ldflags "-s -w $(CTIMEVAR)"
+GO_LDFLAGS=-ldflags "-s -w"
 GOOSARCHES = linux/amd64 darwin/amd64 windows/amd64
 
 .PHONY: all

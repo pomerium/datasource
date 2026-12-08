@@ -1,0 +1,8 @@
+# build output
+bin/
+dist/
+
+# editor and test artifacts
+.vscode/
+*.test
+*.out
