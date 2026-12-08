@@ -24,6 +24,5 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          file: pomerium-datasource.dockerfile
           cache-from: type=gha
           cache-to: type=gha,mode=max

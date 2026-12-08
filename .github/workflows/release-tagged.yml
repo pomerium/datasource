@@ -58,7 +58,6 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          file: pomerium-datasource.dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

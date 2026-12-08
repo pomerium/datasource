@@ -50,9 +50,6 @@ update-docker() {
 	find . -type f -name "Dockerfile*" | while read _file; do
 		replace-in-file '^FROM golang:(.*) AS (.*)$' 'FROM golang:'"$_go_tag"' AS \2' "$_file"
 	done
-	find . -type f -name "*.dockerfile" | while read _file; do
-		replace-in-file '^FROM golang:(.*) AS (.*)$' 'FROM golang:'"$_go_tag"' AS \2' "$_file"
-	done
 
 	popd
 }

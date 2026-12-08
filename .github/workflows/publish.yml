@@ -43,7 +43,6 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          file: pomerium-datasource.dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
 
@@ -88,7 +87,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
-          file: pomerium-datasource-ip2location.dockerfile
+          target: ip2location
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           secrets: |
