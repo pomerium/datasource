@@ -1,46 +1,26 @@
-PREFIX?=$(shell pwd)
-NAME := pomerium-datasource
-PKG := github.com/pomerium/datasource
-
-
-BUILDDIR := ${PREFIX}/dist
-BINDIR := ${PREFIX}/bin
-
-GO ?= "go"
-GO_LDFLAGS=-ldflags "-s -w"
-GOOSARCHES = linux/amd64 darwin/amd64 windows/amd64
-
 .PHONY: all
-all: clean test build
-
-.PHONY: test
-test: ## test everything
-	go test ./...
-
-.PHONY: tidy
-tidy: ## run go mod tidy
-	go mod tidy -compat=1.19
-
-.PHONY: clean
-clean: ## Cleanup any build binaries or packages.
-	@echo "==> $@"
-	$(RM) -r $(BINDIR)
-	$(RM) -r $(BUILDDIR)
+all: test build
 
 .PHONY: build
-build: ## Build everything.
-	@echo "==> $@"
-	@CGO_ENABLED=0 go build -tags "$(BUILDTAGS)" ${GO_LDFLAGS} -o $(BINDIR)/$(NAME) ./cmd/pomerium-datasource
+build: ## Build the binary into bin/
+	CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/pomerium-datasource ./cmd/pomerium-datasource
+
+.PHONY: test
+test: ## Run tests
+	go test ./...
 
 .PHONY: lint
-lint:
-	@echo "@==> $@"
+lint: ## Run golangci-lint
 	golangci-lint run ./...
 
-.PHONY: generate
-generate:
-	@echo "==> $@"
+.PHONY: tidy
+tidy: ## Run go mod tidy
+	go mod tidy
+
+.PHONY: clean
+clean: ## Remove build output
+	rm -rf bin
 
 .PHONY: help
-help:
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-10s\033[0m %s\n", $$1, $$2}'

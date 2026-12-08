@@ -21,9 +21,6 @@ jobs:
       - name: Update Docker Dependencies
         run: ./scripts/update-dependencies docker
 
-      - name: Generate
-        run: make generate
-
       - name: Check for Changes
         id: git-diff
         run: |
