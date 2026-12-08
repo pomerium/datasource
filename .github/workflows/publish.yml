@@ -26,9 +26,6 @@ jobs:
             type=sha
             type=raw,value=main,enable={{is_default_branch}}
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
 
@@ -45,6 +42,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha,scope=datasource
+          cache-to: type=gha,mode=max,scope=datasource
 
   gcr:
     runs-on: ubuntu-latest
@@ -64,9 +63,6 @@ jobs:
             type=ref,event=branch
             type=ref,event=pr
             type=sha
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -90,5 +86,8 @@ jobs:
           target: ip2location
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          # Read-only: reuse the Go build from the datasource cache, but never
+          # cache the ip2location download so the database is always fresh.
+          cache-from: type=gha,scope=datasource
           secrets: |
             "download_token=${{ secrets.IP2LOCATION_DOWNLOAD_TOKEN }}"
