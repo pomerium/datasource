@@ -21,7 +21,9 @@ RUN go mod download
 COPY ./cmd/ ./cmd/
 COPY ./internal/ ./internal/
 COPY ./pkg/ ./pkg/
-RUN make build
+ARG VERSION
+ARG GITCOMMIT
+RUN make build ${VERSION:+VERSION=$VERSION} ${GITCOMMIT:+GITCOMMIT=$GITCOMMIT}
 
 FROM gcr.io/distroless/base-debian12:debug@sha256:0a5b69081973d7069cbeab49c24851dd517887767e934fc8e6f808ea08770ef4
 

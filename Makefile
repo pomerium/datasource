@@ -6,14 +6,16 @@ PKG := github.com/pomerium/datasource
 BUILDDIR := ${PREFIX}/dist
 BINDIR := ${PREFIX}/bin
 
-GITCOMMIT := $(shell git rev-parse --short HEAD)
+VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null || echo v0.0.0)
+GITCOMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 BUILDMETA:=
-GITUNTRACKEDCHANGES := $(shell git status --porcelain --untracked-files=no)
+GITUNTRACKEDCHANGES := $(shell git status --porcelain --untracked-files=no 2>/dev/null)
 ifneq ($(GITUNTRACKEDCHANGES),)
 	BUILDMETA := dirty
 endif
 
-CTIMEVAR=-X $(PKG)/internal/version.GitCommit=$(GITCOMMIT) \
+CTIMEVAR=-X $(PKG)/internal/version.Version=$(VERSION) \
+	-X $(PKG)/internal/version.GitCommit=$(GITCOMMIT) \
 	-X $(PKG)/internal/version.BuildMeta=$(BUILDMETA) \
 	-X $(PKG)/internal/version.ProjectName=$(NAME) \
 	-X $(PKG)/internal/version.ProjectURL=$(PKG)
@@ -43,10 +45,6 @@ clean: ## Cleanup any build binaries or packages.
 build: ## Build everything.
 	@echo "==> $@"
 	@CGO_ENABLED=0 go build -tags "$(BUILDTAGS)" ${GO_LDFLAGS} -o $(BINDIR)/$(NAME) ./cmd/pomerium-datasource
-
-.PHONY: snapshot
-snapshot: ## Create release snapshot
-	goreleaser release --snapshot --rm-dist
 
 .PHONY: lint
 lint:
