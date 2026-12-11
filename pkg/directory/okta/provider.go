@@ -3,11 +3,12 @@ package okta
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"sort"
 	"sync"
 	"time"
 
-	"github.com/okta/okta-sdk-golang/v2/okta"
+	"github.com/okta/okta-sdk-golang/v9/okta"
 	"golang.org/x/exp/maps"
 
 	"github.com/pomerium/datasource/pkg/directory"
@@ -34,7 +35,7 @@ func New(options ...Option) *Provider {
 
 // GetDirectory gets the full directory information for Okta.
 func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []directory.User, error) {
-	ctx, client, err := okta.NewClient(ctx,
+	oktaCfg, err := okta.NewConfiguration(
 		append([]okta.ConfigSetter{
 			okta.WithHttpClientPtr(p.cfg.getHTTPClient()),
 			okta.WithOrgUrl(p.cfg.url),
@@ -43,6 +44,11 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 	if err != nil {
 		return nil, nil, fmt.Errorf("error creating okta client: %w", err)
 	}
+	// The SDK sets Host from url.Hostname(), which drops any port.
+	if u, err := url.Parse(oktaCfg.Okta.Client.OrgUrl); err == nil && u.Host != "" {
+		oktaCfg.Host = u.Host
+	}
+	client := okta.NewAPIClient(oktaCfg)
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -55,18 +61,20 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 	var groups []directory.Group
 	userLookup := map[string]directory.User{}
 	for _, g := range p.groups {
+		groupID := g.GetId()
 		groups = append(groups, directory.Group{
-			ID:   g.Id,
-			Name: g.Profile.Name,
+			ID:   groupID,
+			Name: getGroupName(g),
 		})
-		for _, u := range p.groupMembers[g.Id] {
-			du := userLookup[u.Id]
+		for _, u := range p.groupMembers[groupID] {
+			userID := u.GetId()
+			du := userLookup[userID]
 			du.DisplayName = getUserDisplayName(u)
 			du.Email = getUserEmail(u)
-			du.GroupIDs = append(du.GroupIDs, g.Id)
+			du.GroupIDs = append(du.GroupIDs, groupID)
 			sort.Strings(du.GroupIDs)
-			du.ID = u.Id
-			userLookup[u.Id] = du
+			du.ID = userID
+			userLookup[userID] = du
 		}
 	}
 
@@ -82,7 +90,7 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 	return groups, users, nil
 }
 
-func (p *Provider) sync(ctx context.Context, client *okta.Client) error {
+func (p *Provider) sync(ctx context.Context, client *okta.APIClient) error {
 	var lastMembershipUpdated, lastUpdated time.Time
 	for _, g := range p.groups {
 		if g.LastMembershipUpdated != nil && g.LastMembershipUpdated.After(lastMembershipUpdated) {
@@ -93,7 +101,7 @@ func (p *Provider) sync(ctx context.Context, client *okta.Client) error {
 		}
 	}
 
-	var changedGroups []*okta.Group
+	var changedGroups []okta.Group
 	if lastMembershipUpdated.IsZero() || lastUpdated.IsZero() {
 		// full sync
 		clear(p.groups)
@@ -121,22 +129,35 @@ func (p *Provider) sync(ctx context.Context, client *okta.Client) error {
 	return nil
 }
 
-func (p *Provider) syncGroups(ctx context.Context, client *okta.Client, groups []*okta.Group) error {
+func (p *Provider) syncGroups(ctx context.Context, client *okta.APIClient, groups []okta.Group) error {
 	for _, g := range groups {
-		p.groups[g.Id] = *g
+		groupID := g.GetId()
+		p.groups[groupID] = g
 
-		users, err := listGroupUsers(ctx, client, g.Id, p.cfg.batchSize)
+		users, err := listGroupUsers(ctx, client, groupID, p.cfg.batchSize)
 		if err != nil {
 			return err
 		}
-		s := make([]okta.User, len(users))
-		for i, u := range users {
-			s[i] = *u
-		}
-		p.groupMembers[g.Id] = s
+		p.groupMembers[groupID] = users
 	}
 
 	return nil
+}
+
+func getGroupName(group okta.Group) string {
+	if group.Profile == nil {
+		return ""
+	}
+
+	// GroupProfile is an anyOf; the SDK decodes into whichever variant matches
+	// first, so check both.
+	if p := group.Profile.OktaUserGroupProfile; p != nil && p.Name != nil {
+		return *p.Name
+	}
+	if p := group.Profile.OktaActiveDirectoryGroupProfile; p != nil && p.Name != nil {
+		return *p.Name
+	}
+	return ""
 }
 
 func getUserDisplayName(user okta.User) string {
@@ -144,9 +165,7 @@ func getUserDisplayName(user okta.User) string {
 		return ""
 	}
 
-	firstName, _ := (*user.Profile)["firstName"].(string)
-	lastName, _ := (*user.Profile)["lastName"].(string)
-	return firstName + " " + lastName
+	return user.Profile.GetFirstName() + " " + user.Profile.GetLastName()
 }
 
 func getUserEmail(user okta.User) string {
@@ -154,10 +173,5 @@ func getUserEmail(user okta.User) string {
 		return ""
 	}
 
-	email, ok := (*user.Profile)["email"].(string)
-	if !ok {
-		return ""
-	}
-
-	return email
+	return user.Profile.GetEmail()
 }
