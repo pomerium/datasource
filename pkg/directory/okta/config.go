@@ -3,7 +3,7 @@ package okta
 import (
 	"net/http"
 
-	"github.com/okta/okta-sdk-golang/v2/okta"
+	"github.com/okta/okta-sdk-golang/v9/okta"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
