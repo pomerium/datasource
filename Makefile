@@ -6,20 +6,8 @@ PKG := github.com/pomerium/datasource
 BUILDDIR := ${PREFIX}/dist
 BINDIR := ${PREFIX}/bin
 
-GITCOMMIT := $(shell git rev-parse --short HEAD)
-BUILDMETA:=
-GITUNTRACKEDCHANGES := $(shell git status --porcelain --untracked-files=no)
-ifneq ($(GITUNTRACKEDCHANGES),)
-	BUILDMETA := dirty
-endif
-
-CTIMEVAR=-X $(PKG)/internal/version.GitCommit=$(GITCOMMIT) \
-	-X $(PKG)/internal/version.BuildMeta=$(BUILDMETA) \
-	-X $(PKG)/internal/version.ProjectName=$(NAME) \
-	-X $(PKG)/internal/version.ProjectURL=$(PKG)
-
 GO ?= "go"
-GO_LDFLAGS=-ldflags "-s -w $(CTIMEVAR)"
+GO_LDFLAGS=-ldflags "-s -w"
 GOOSARCHES = linux/amd64 darwin/amd64 windows/amd64
 
 .PHONY: all
@@ -43,10 +31,6 @@ clean: ## Cleanup any build binaries or packages.
 build: ## Build everything.
 	@echo "==> $@"
 	@CGO_ENABLED=0 go build -tags "$(BUILDTAGS)" ${GO_LDFLAGS} -o $(BINDIR)/$(NAME) ./cmd/pomerium-datasource
-
-.PHONY: snapshot
-snapshot: ## Create release snapshot
-	goreleaser release --snapshot --rm-dist
 
 .PHONY: lint
 lint:

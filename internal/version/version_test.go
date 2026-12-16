@@ -1,78 +1,47 @@
 package version
 
 import (
-	"fmt"
 	"runtime"
+	"runtime/debug"
 	"testing"
 )
 
-func TestFullVersionVersion(t *testing.T) {
-	t.Parallel()
+func TestSetFromBuildInfo(t *testing.T) {
+	origVersion, origGitCommit, origTimestamp := Version, GitCommit, Timestamp
+	t.Cleanup(func() { Version, GitCommit, Timestamp = origVersion, origGitCommit, origTimestamp })
 
-	tests := []struct {
-		Version   string
-		GitCommit string
-		BuildMeta string
-
-		expected string
-	}{
-		{"", "", "", ""},
-		{"1.0.0", "", "", "1.0.0"},
-		{"1.0.0", "314501b", "", "1.0.0+314501b"},
-		{"1.0.0", "314501b", "dev", "1.0.0-dev+314501b"},
+	Version, GitCommit, Timestamp = "v0.0.0", "", ""
+	setFromBuildInfo(&debug.BuildInfo{
+		Main: debug.Module{Path: "github.com/pomerium/datasource", Version: "v0.19.0"},
+		Settings: []debug.BuildSetting{
+			{Key: "vcs.revision", Value: "314501b7c0ffee314501b7c0ffee314501b7c0ff"},
+			{Key: "vcs.time", Value: "2026-12-16T12:00:00Z"},
+		},
+	})
+	if Version != "v0.19.0" {
+		t.Errorf("Version = %q", Version)
 	}
-	for _, tt := range tests {
-		Version = tt.Version
-		GitCommit = tt.GitCommit
-		BuildMeta = tt.BuildMeta
-
-		if got := FullVersion(); got != tt.expected {
-			t.Errorf("expected (%s) got (%s) for Version(%s), GitCommit(%s) BuildMeta(%s)",
-				tt.expected,
-				got,
-				tt.Version,
-				tt.GitCommit,
-				tt.BuildMeta)
-		}
+	if GitCommit != "314501b7c0ffee314501b7c0ffee314501b7c0ff" {
+		t.Errorf("GitCommit = %q", GitCommit)
 	}
-}
+	if Timestamp != "1797422400" {
+		t.Errorf("Timestamp = %q", Timestamp)
+	}
 
-func BenchmarkFullVersion(b *testing.B) {
-	Version = "1.0.0"
-	GitCommit = "314501b"
-	BuildMeta = "dev"
-	for i := 0; i < b.N; i++ {
-		FullVersion()
+	Version = "v0.0.0"
+	setFromBuildInfo(&debug.BuildInfo{Main: debug.Module{Version: "(devel)"}})
+	if Version != "v0.0.0" {
+		t.Errorf("Version = %q, want default for (devel)", Version)
 	}
 }
 
 func TestUserAgent(t *testing.T) {
-	t.Parallel()
+	origVersion, origGitCommit := Version, GitCommit
+	t.Cleanup(func() { Version, GitCommit = origVersion, origGitCommit })
 
-	tests := []struct {
-		name        string
-		Version     string
-		GitCommit   string
-		BuildMeta   string
-		ProjectName string
-		ProjectURL  string
-		want        string
-	}{
-		{"good user agent", "1.0.0", "314501b", "dev", "pomerium", "github.com/pomerium", fmt.Sprintf("pomerium/1.0.0 (+github.com/pomerium; 314501b; %s)", runtime.Version())},
-	}
-	for _, tt := range tests {
-		Version = tt.Version
-		GitCommit = tt.GitCommit
-		BuildMeta = tt.BuildMeta
-		ProjectName = tt.ProjectName
-		ProjectURL = tt.ProjectURL
-
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := UserAgent(); got != tt.want {
-				t.Errorf("UserAgent() = %v, want %v", got, tt.want)
-			}
-		})
+	Version, GitCommit = "v1.0.0", "314501b7c0ffee314501b7c0ffee314501b7c0ff"
+	want := "pomerium-datasource/v1.0.0 (+https://www.pomerium.com; 314501b7c0ff; " + runtime.Version() + ")"
+	if got := UserAgent(); got != want {
+		t.Errorf("UserAgent() = %q, want %q", got, want)
 	}
 }
