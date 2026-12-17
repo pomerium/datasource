@@ -172,5 +172,9 @@ func TestCognito(t *testing.T) {
 			Email:       "user3@example.com",
 			GroupIDs:    []string{"GROUP1", "GROUP2"},
 		},
+		{
+			ID:          "USER4",
+			DisplayName: "user-4",
+		},
 	}, users)
 }
