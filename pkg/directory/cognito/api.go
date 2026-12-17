@@ -78,6 +78,11 @@ func listUsers(
 		}
 
 		for _, u := range res.Users {
+			// skip users with unverified emails
+			if getUserEmailVerified(u) == "false" {
+				continue
+			}
+
 			users = append(users, directory.User{
 				ID:          getUserID(u),
 				DisplayName: getUserDisplayName(u),
@@ -152,6 +157,14 @@ func getUserDisplayName(u types.UserType) string {
 
 func getUserEmail(u types.UserType) string {
 	if v, ok := getUserAttribute(u.Attributes, "email"); ok {
+		return v
+	}
+
+	return ""
+}
+
+func getUserEmailVerified(u types.UserType) string {
+	if v, ok := getUserAttribute(u.Attributes, "email_verified"); ok {
 		return v
 	}
 
