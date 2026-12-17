@@ -18,6 +18,7 @@ type (
 	apiUser struct {
 		ID               string      `json:"id"`
 		Email            string      `json:"email"`
+		EmailVerified    *bool       `json:"emailVerified"`
 		Name             apiUserName `json:"name"`
 		Username         string      `json:"username"`
 		MemberOfGroupIDs []string    `json:"memberOfGroupIDs"`
@@ -44,6 +45,13 @@ func (au apiUser) getDisplayName() string {
 		parts = append(parts, au.Username)
 	}
 	return strings.Join(parts, " ")
+}
+
+func (au apiUser) getEmail() string {
+	if au.EmailVerified != nil && !*au.EmailVerified {
+		return ""
+	}
+	return au.Email
 }
 
 func getAllGroups(ctx context.Context, client *http.Client, apiURL *url.URL, envID string) ([]apiGroup, error) {
