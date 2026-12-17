@@ -151,8 +151,9 @@ func listUsers(ctx context.Context, m *management.Management) iter.Seq2[*managem
 			}
 
 			for _, v := range res.Users {
+				// if the email has not been verified, clear it
 				if v.EmailVerified != nil && !(*v.EmailVerified) {
-					continue
+					v.Email = nil
 				}
 
 				if !yield(v, nil) {

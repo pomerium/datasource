@@ -159,5 +159,6 @@ func TestProvider_GetDirectory(t *testing.T) {
 		{ID: "user2", GroupIDs: []string{"team1", "team3"}, DisplayName: "User 2", Email: "user2@example.com"},
 		{ID: "user3", GroupIDs: []string{"team3"}, DisplayName: "User 3", Email: "user3@example.com"},
 		{ID: "user4", GroupIDs: []string{"team4"}, DisplayName: "User 4", Email: "user4@example.com"},
+		{ID: "user5", DisplayName: "User 5"},
 	}, users)
 }
