@@ -13,15 +13,12 @@ FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120
 
 WORKDIR /build
 
-COPY Makefile ./Makefile
-
-COPY go.mod go.sum ./
-RUN go mod download
-
-COPY ./cmd/ ./cmd/
-COPY ./internal/ ./internal/
-COPY ./pkg/ ./pkg/
-RUN make build
+# copy the whole repo, including .git, so go embeds the version from git
+COPY . .
+RUN \
+  --mount=type=cache,target=/go/pkg/mod \
+  --mount=type=cache,target=/root/.cache/go-build \
+  make build
 
 FROM gcr.io/distroless/base-debian12:debug@sha256:0a5b69081973d7069cbeab49c24851dd517887767e934fc8e6f808ea08770ef4
 
