@@ -40,11 +40,11 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 		r.Get("/groups/{group_name}/members", func(w http.ResponseWriter, r *http.Request) {
 			members := map[string][]M{
 				"1": {
-					{"id": 11, "name": "User 1", "email": "user1@example.com"},
+					{"id": 11, "name": "User 1", "public_email": "user1@example.com"},
 				},
 				"2": {
-					{"id": 12, "name": "User 2", "email": "user2@example.com"},
-					{"id": 13, "name": "User 3", "email": "user3@example.com"},
+					{"id": 12, "name": "User 2", "public_email": "user2@example.com"},
+					{"id": 13, "name": "User 3", "public_email": "user3@example.com"},
 				},
 			}
 			_ = json.NewEncoder(w).Encode(members[chi.URLParam(r, "group_name")])

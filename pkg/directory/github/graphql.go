@@ -52,7 +52,8 @@ type (
 		NodeID string `json:"id"`
 		Login  string `json:"login"`
 		Name   string `json:"name"`
-		Email  string `json:"email"`
+		// Email is the user's "public" email. This email address is always verified.
+		Email string `json:"email"`
 	}
 	teamWithMemberIDs struct {
 		NodeID        string

@@ -52,7 +52,7 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 		user := directory.User{
 			ID:          fmt.Sprint(u.ID),
 			DisplayName: u.Name,
-			Email:       u.Email,
+			Email:       u.PublicEmail,
 		}
 
 		user.GroupIDs = append(user.GroupIDs, userIDToGroupIDs[u.ID]...)
@@ -153,7 +153,8 @@ func getNextLink(hdrs http.Header) string {
 }
 
 type apiUserObject struct {
-	ID    int    `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	// PublicEmail is the user's public email. This email address is always verified.
+	PublicEmail string `json:"public_email"`
 }
