@@ -26,9 +26,9 @@ require-command() {
 get-tool-version() {
 	local _tool="${1?"tool is required"}"
 
-	require-command asdf
+	require-command mise
 
-	asdf current --no-header "$_tool" | tr -s ' ' | cut -d ' ' -f2
+	mise current "$_tool"
 }
 
 get-docker-tag-with-version() {
@@ -47,11 +47,8 @@ update-docker() {
 	local _go_tag
 	_go_tag="$(get-docker-tag-with-version golang "$(get-tool-version golang)-bookworm")"
 
-	find . -type f -name "Dockerfile*" | while read _file; do
-		replace-in-file '^FROM golang:(.*) AS (.*)$' 'FROM golang:'"$_go_tag"' AS \2' "$_file"
-	done
-	find . -type f -name "*.dockerfile" | while read _file; do
-		replace-in-file '^FROM golang:(.*) AS (.*)$' 'FROM golang:'"$_go_tag"' AS \2' "$_file"
+	find . -type f \( -name "Dockerfile*" -o -name "*.dockerfile" \) | while read -r _file; do
+		replace-in-file '^FROM (--platform=[^ ]+ )?golang:[^ ]+ AS (.*)$' 'FROM \1golang:'"$_go_tag"' AS \2' "$_file"
 	done
 
 	popd
@@ -60,12 +57,11 @@ update-docker() {
 update-tools() {
 	pushd "$_project_root"
 
-	require-command asdf
+	require-command mise
 
-	asdf install golang latest:1.27
-	asdf set golang latest:1.27
-	asdf install golangci-lint latest:2
-	asdf set golangci-lint latest:2
+	mise upgrade --bump --pin \
+		golang@1.27 \
+		golangci-lint@2
 
 	popd
 }
