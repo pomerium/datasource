@@ -140,7 +140,10 @@ func listRoles(ctx context.Context, m *management.Management) iter.Seq2[*managem
 func listUsers(ctx context.Context, m *management.Management) iter.Seq2[*management.User, error] {
 	return func(yield func(*management.User, error) bool) {
 		for page := 0; ; page++ {
-			res, err := m.User.List(ctx, management.Page(page), management.PerPage(100))
+			res, err := m.User.List(ctx,
+				management.Page(page),
+				management.PerPage(100),
+			)
 			if err != nil {
 				if !yield(nil, err) {
 					return
@@ -148,6 +151,11 @@ func listUsers(ctx context.Context, m *management.Management) iter.Seq2[*managem
 			}
 
 			for _, v := range res.Users {
+				// if the email has not been verified, clear it
+				if v.EmailVerified != nil && !(*v.EmailVerified) {
+					v.Email = nil
+				}
+
 				if !yield(v, nil) {
 					return
 				}

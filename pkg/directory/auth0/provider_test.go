@@ -38,7 +38,7 @@ func TestProvider_GetDirectory(t *testing.T) {
 					_ = json.NewEncoder(rec).Encode(M{
 						"start": 0,
 						"limit": 2,
-						"total": 4,
+						"total": 5,
 						"users": A{
 							M{"user_id": "user1", "name": "User 1", "email": "user1@example.com"},
 							M{"user_id": "user2", "name": "User 2", "email": "user2@example.com"},
@@ -48,10 +48,19 @@ func TestProvider_GetDirectory(t *testing.T) {
 					_ = json.NewEncoder(rec).Encode(M{
 						"start": 2,
 						"limit": 2,
-						"total": 4,
+						"total": 5,
 						"users": A{
 							M{"user_id": "user3", "name": "User 3", "email": "user3@example.com"},
 							M{"user_id": "user4", "name": "User 4", "email": "user4@example.com"},
+						},
+					})
+				case "2":
+					_ = json.NewEncoder(rec).Encode(M{
+						"start": 4,
+						"limit": 2,
+						"total": 5,
+						"users": A{
+							M{"user_id": "user5", "name": "User 5", "email": "user5@example.com", "email_verified": false},
 						},
 					})
 				default:
@@ -150,5 +159,6 @@ func TestProvider_GetDirectory(t *testing.T) {
 		{ID: "user2", GroupIDs: []string{"team1", "team3"}, DisplayName: "User 2", Email: "user2@example.com"},
 		{ID: "user3", GroupIDs: []string{"team3"}, DisplayName: "User 3", Email: "user3@example.com"},
 		{ID: "user4", GroupIDs: []string{"team4"}, DisplayName: "User 4", Email: "user4@example.com"},
+		{ID: "user5", DisplayName: "User 5"},
 	}, users)
 }

@@ -93,6 +93,14 @@ func TestCognito(t *testing.T) {
 								{Name: aws.String("email"), Value: aws.String("user3@example.com")},
 							},
 						},
+						{
+							Username: aws.String("USER4"),
+							Attributes: []types.AttributeType{
+								{Name: aws.String("name"), Value: aws.String("user-4")},
+								{Name: aws.String("email"), Value: aws.String("user4@example.com")},
+								{Name: aws.String("email_verified"), Value: aws.String("false")},
+							},
+						},
 					},
 				})
 				if err != nil {
@@ -163,6 +171,10 @@ func TestCognito(t *testing.T) {
 			DisplayName: "user-3",
 			Email:       "user3@example.com",
 			GroupIDs:    []string{"GROUP1", "GROUP2"},
+		},
+		{
+			ID:          "USER4",
+			DisplayName: "user-4",
 		},
 	}, users)
 }

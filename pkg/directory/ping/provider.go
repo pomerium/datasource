@@ -59,7 +59,7 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 				du = directory.User{
 					ID:          au.ID,
 					DisplayName: au.getDisplayName(),
-					Email:       au.Email,
+					Email:       au.getEmail(),
 				}
 			}
 			du.GroupIDs = append(du.GroupIDs, ag.ID)
