@@ -3,12 +3,11 @@ package fleetdm
 import (
 	"net/http"
 
-	"github.com/gorilla/mux"
-
 	"github.com/pomerium/datasource/internal/fleetdm/client"
 )
 
-func NewServer(opts ...Option) (*mux.Router, error) {
+// NewServer returns an http.Handler that serves a FleetDM data archive.
+func NewServer(opts ...Option) (http.Handler, error) {
 	cfg := newConfig(opts...)
 
 	client, err := client.New(
@@ -26,10 +25,10 @@ func NewServer(opts ...Option) (*mux.Router, error) {
 		client: client,
 	}
 
-	r := mux.NewRouter()
-	r.Path("/").Methods(http.MethodGet).HandlerFunc(srv.getIndexHandler)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", srv.getIndexHandler)
 
-	return r, nil
+	return mux, nil
 }
 
 type server struct {

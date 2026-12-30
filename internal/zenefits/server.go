@@ -7,23 +7,22 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/mitchellh/mapstructure"
 	"github.com/rs/zerolog"
 )
 
-// NewServer implements new Zenefits limited data exporter
-func NewServer(req PeopleRequest, client *http.Client, options ...Option) *mux.Router {
+// NewServer returns an http.Handler that serves Zenefits employee data.
+func NewServer(req PeopleRequest, client *http.Client, options ...Option) http.Handler {
 	srv := &apiServer{pr: req, client: client, log: zerolog.Nop()}
 
 	for _, opt := range options {
 		opt(srv)
 	}
 
-	r := mux.NewRouter()
-	r.Path("/employees").Methods(http.MethodGet).HandlerFunc(srv.serveEmployees)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /employees", srv.serveEmployees)
 
-	return r
+	return mux
 }
 
 type apiServer struct {

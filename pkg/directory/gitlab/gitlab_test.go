@@ -7,8 +7,6 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/pomerium/datasource/pkg/directory"
@@ -19,38 +17,32 @@ type M = map[string]any
 func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Route("/api/v4", func(r chi.Router) {
-		r.Use(func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Header.Get("Private-Token") != "PRIVATE_TOKEN" {
-					http.Error(w, "forbidden", http.StatusForbidden)
-					return
-				}
-				next.ServeHTTP(w, r)
-			})
-		})
-		r.Get("/groups", func(w http.ResponseWriter, _ *http.Request) {
-			_ = json.NewEncoder(w).Encode([]M{
-				{"id": 1, "name": "Group 1"},
-				{"id": 2, "name": "Group 2"},
-			})
-		})
-		r.Get("/groups/{group_name}/members", func(w http.ResponseWriter, r *http.Request) {
-			members := map[string][]M{
-				"1": {
-					{"id": 11, "name": "User 1", "public_email": "user1@example.com"},
-				},
-				"2": {
-					{"id": 12, "name": "User 2", "public_email": "user2@example.com"},
-					{"id": 13, "name": "User 3", "public_email": "user3@example.com"},
-				},
-			}
-			_ = json.NewEncoder(w).Encode(members[chi.URLParam(r, "group_name")])
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/groups", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]M{
+			{"id": 1, "name": "Group 1"},
+			{"id": 2, "name": "Group 2"},
 		})
 	})
-	return r
+	mux.HandleFunc("GET /api/v4/groups/{group_name}/members", func(w http.ResponseWriter, r *http.Request) {
+		members := map[string][]M{
+			"1": {
+				{"id": 11, "name": "User 1", "public_email": "user1@example.com"},
+			},
+			"2": {
+				{"id": 12, "name": "User 2", "public_email": "user2@example.com"},
+				{"id": 13, "name": "User 3", "public_email": "user3@example.com"},
+			},
+		}
+		_ = json.NewEncoder(w).Encode(members[r.PathValue("group_name")])
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Private-Token") != "PRIVATE_TOKEN" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func Test(t *testing.T) {

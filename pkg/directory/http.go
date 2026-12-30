@@ -9,36 +9,23 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/pomerium/datasource/internal/httputil"
 )
 
-type handler struct {
-	router   *chi.Mux
-	provider Provider
-}
-
-// NewHandler creates a new Handler.
+// NewHandler returns an http.Handler that serves directory users and groups.
 func NewHandler(provider Provider) http.Handler {
-	h := &handler{provider: provider}
-	h.router = chi.NewMux()
-	h.router.Get("/*", func(w http.ResponseWriter, r *http.Request) {
-		err := h.serve(r.Context(), w, r)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		err := serve(r.Context(), provider, w, r)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	})
-	return h
+	return mux
 }
 
-// ServeHTTP serves an HTTP request with directory users and groups.
-func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	h.router.ServeHTTP(w, r)
-}
-
-func (h *handler) serve(ctx context.Context, w http.ResponseWriter, r *http.Request) error {
-	groups, users, err := h.provider.GetDirectory(ctx)
+func serve(ctx context.Context, provider Provider, w http.ResponseWriter, r *http.Request) error {
+	groups, users, err := provider.GetDirectory(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get directory data: %w", err)
 	}

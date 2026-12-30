@@ -9,7 +9,6 @@ import (
 	"path"
 	"testing"
 
-	"github.com/gorilla/mux"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
@@ -21,11 +20,9 @@ func TestAPI(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	r := mux.NewRouter()
-	r.Path("/api/gateway.php/{company}/v1/reports/custom").
-		Methods(http.MethodPost).
-		HandlerFunc(serveJSON("employees", "company", http.StatusOK))
-	srv := httptest.NewServer(r)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/gateway.php/{company}/v1/reports/custom", serveJSON("employees", "company", http.StatusOK))
+	srv := httptest.NewServer(mux)
 
 	base, err := url.Parse(srv.URL)
 	require.NoError(t, err, srv.URL)
@@ -43,12 +40,7 @@ func TestAPI(t *testing.T) {
 
 func serveJSON(prefix, key string, statusCode int) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
-		value := mux.Vars(r)[key]
-		if value == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, "expected %s in vars, got none", key)
-			return
-		}
+		value := r.PathValue(key)
 		p := path.Join("testdata", fmt.Sprintf("%s-%s-%s.json", prefix, key, value))
 		data, err := os.ReadFile(p)
 		if err != nil {

@@ -10,8 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/pomerium/datasource/pkg/directory"
@@ -22,10 +20,9 @@ type M = map[string]any
 func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
+	mux := http.NewServeMux()
 	tokenCount := 0
-	r.Post("/DIRECTORY_ID/oauth2/v2.0/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /DIRECTORY_ID/oauth2/v2.0/token", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "CLIENT_ID", r.FormValue("client_id"))
 		assert.Equal(t, "CLIENT_SECRET", r.FormValue("client_secret"))
 		assert.Equal(t, defaultLoginScope, r.FormValue("scope"))
@@ -38,112 +35,109 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			"refresh_token": "REFRESHTOKEN",
 		})
 	})
-	r.Route("/v1.0", func(r chi.Router) {
-		r.Use(func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				switch r.Header.Get("Authorization") {
-				case "Bearer ACCESSTOKEN1":
-					http.Error(w, "expired", http.StatusUnauthorized)
-				case "Bearer ACCESSTOKEN2":
-					next.ServeHTTP(w, r)
-				default:
-					http.Error(w, "forbidden", http.StatusForbidden)
-				}
-			})
-		})
-		r.Get("/groups/delta", func(w http.ResponseWriter, _ *http.Request) {
-			_ = json.NewEncoder(w).Encode(M{
-				"value": []M{
-					{
-						"id":          "admin",
-						"displayName": "Admin Group",
-						"members@delta": []M{
-							{"@odata.type": "#microsoft.graph.user", "id": "user-1"},
-							{"@odata.type": "#microsoft.graph.servicePrincipal", "id": "service-principal-1"},
-						},
-					},
-					{
-						"id":          "test",
-						"displayName": "Test Group",
-						"members@delta": []M{
-							{"@odata.type": "#microsoft.graph.user", "id": "user-2"},
-							{"@odata.type": "#microsoft.graph.user", "id": "user-3"},
-							{"@odata.type": "#microsoft.graph.user", "id": "user-4"},
-						},
+	v1 := http.NewServeMux()
+	v1.HandleFunc("GET /v1.0/groups/delta", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(M{
+			"value": []M{
+				{
+					"id":          "admin",
+					"displayName": "Admin Group",
+					"members@delta": []M{
+						{"@odata.type": "#microsoft.graph.user", "id": "user-1"},
+						{"@odata.type": "#microsoft.graph.servicePrincipal", "id": "service-principal-1"},
 					},
 				},
-			})
-		})
-		r.Get("/servicePrincipals/delta", func(w http.ResponseWriter, _ *http.Request) {
-			_ = json.NewEncoder(w).Encode(M{
-				"value": []M{
-					{
-						"id":          "service-principal-1",
-						"displayName": "Service Principal 1",
-					},
-					{
-						"id":          "service-principal-2",
-						"displayName": "Service Principal 2",
+				{
+					"id":          "test",
+					"displayName": "Test Group",
+					"members@delta": []M{
+						{"@odata.type": "#microsoft.graph.user", "id": "user-2"},
+						{"@odata.type": "#microsoft.graph.user", "id": "user-3"},
+						{"@odata.type": "#microsoft.graph.user", "id": "user-4"},
 					},
 				},
-			})
-		})
-		var userCallCount atomic.Int64
-		r.Get("/users/delta", func(w http.ResponseWriter, _ *http.Request) {
-			if userCallCount.Add(1) < 3 {
-				w.Header().Set("Retry-After", "1")
-				http.Error(w, "too many requests", http.StatusTooManyRequests)
-				return
-			}
-			_ = json.NewEncoder(w).Encode(M{
-				"value": []M{
-					{"id": "user-1", "displayName": "User 1", "mail": "user1@example.com"},
-					{"id": "user-2", "displayName": "User 2", "mail": "user2@example.com"},
-					{"id": "user-3", "displayName": "User 3", "userPrincipalName": "user3_example.com#EXT#@user3example.onmicrosoft.com"},
-					{"id": "user-4", "displayName": "User 4", "userPrincipalName": "user4@example.com"},
-				},
-			})
-		})
-		r.Get("/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
-			switch chi.URLParam(r, "user_id") {
-			case "user-1":
-				_ = json.NewEncoder(w).Encode(M{"id": "user-1", "displayName": "User 1", "mail": "user1@example.com"})
-			default:
-				http.Error(w, "not found", http.StatusNotFound)
-			}
-		})
-		r.Get("/users/{user_id}/transitiveMemberOf", func(w http.ResponseWriter, r *http.Request) {
-			switch chi.URLParam(r, "user_id") {
-			case "user-1":
-				switch r.URL.Query().Get("page") {
-				case "":
-					_ = json.NewEncoder(w).Encode(M{
-						"value": []M{
-							{"id": "admin"},
-						},
-						"@odata.nextLink": getPageURL(r, 1),
-					})
-				case "1":
-					_ = json.NewEncoder(w).Encode(M{
-						"value": []M{
-							{"id": "group1"},
-						},
-						"@odata.nextLink": getPageURL(r, 2),
-					})
-				case "2":
-					_ = json.NewEncoder(w).Encode(M{
-						"value": []M{
-							{"id": "group2"},
-						},
-					})
-				}
-			default:
-				http.Error(w, "not found", http.StatusNotFound)
-			}
+			},
 		})
 	})
+	v1.HandleFunc("GET /v1.0/servicePrincipals/delta", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(M{
+			"value": []M{
+				{
+					"id":          "service-principal-1",
+					"displayName": "Service Principal 1",
+				},
+				{
+					"id":          "service-principal-2",
+					"displayName": "Service Principal 2",
+				},
+			},
+		})
+	})
+	var userCallCount atomic.Int64
+	v1.HandleFunc("GET /v1.0/users/delta", func(w http.ResponseWriter, _ *http.Request) {
+		if userCallCount.Add(1) < 3 {
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, "too many requests", http.StatusTooManyRequests)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(M{
+			"value": []M{
+				{"id": "user-1", "displayName": "User 1", "mail": "user1@example.com"},
+				{"id": "user-2", "displayName": "User 2", "mail": "user2@example.com"},
+				{"id": "user-3", "displayName": "User 3", "userPrincipalName": "user3_example.com#EXT#@user3example.onmicrosoft.com"},
+				{"id": "user-4", "displayName": "User 4", "userPrincipalName": "user4@example.com"},
+			},
+		})
+	})
+	v1.HandleFunc("GET /v1.0/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+		switch r.PathValue("user_id") {
+		case "user-1":
+			_ = json.NewEncoder(w).Encode(M{"id": "user-1", "displayName": "User 1", "mail": "user1@example.com"})
+		default:
+			http.Error(w, "not found", http.StatusNotFound)
+		}
+	})
+	v1.HandleFunc("GET /v1.0/users/{user_id}/transitiveMemberOf", func(w http.ResponseWriter, r *http.Request) {
+		switch r.PathValue("user_id") {
+		case "user-1":
+			switch r.URL.Query().Get("page") {
+			case "":
+				_ = json.NewEncoder(w).Encode(M{
+					"value": []M{
+						{"id": "admin"},
+					},
+					"@odata.nextLink": getPageURL(r, 1),
+				})
+			case "1":
+				_ = json.NewEncoder(w).Encode(M{
+					"value": []M{
+						{"id": "group1"},
+					},
+					"@odata.nextLink": getPageURL(r, 2),
+				})
+			case "2":
+				_ = json.NewEncoder(w).Encode(M{
+					"value": []M{
+						{"id": "group2"},
+					},
+				})
+			}
+		default:
+			http.Error(w, "not found", http.StatusNotFound)
+		}
+	})
+	mux.HandleFunc("/v1.0/", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get("Authorization") {
+		case "Bearer ACCESSTOKEN1":
+			http.Error(w, "expired", http.StatusUnauthorized)
+		case "Bearer ACCESSTOKEN2":
+			v1.ServeHTTP(w, r)
+		default:
+			http.Error(w, "forbidden", http.StatusForbidden)
+		}
+	})
 
-	return r
+	return mux
 }
 
 func TestProvider_GetDirectory(t *testing.T) {

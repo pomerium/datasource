@@ -6,8 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/pomerium/datasource/pkg/directory"
@@ -60,93 +58,86 @@ type M = map[string]any
 func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Post("/token", func(w http.ResponseWriter, _ *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /token", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(M{
 			"access_token":  "ACCESSTOKEN",
 			"token_type":    "Bearer",
 			"refresh_token": "REFRESHTOKEN",
 		})
 	})
-	r.Route("/admin/directory/v1", func(r chi.Router) {
-		r.Route("/groups", func(r chi.Router) {
-			r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-				switch r.URL.Query().Get("userKey") {
-				case "user1":
-					_ = json.NewEncoder(w).Encode(M{
-						"kind": "admin#directory#groups",
-						"groups": []M{
-							{"id": "group1"},
-							{"id": "group2"},
-						},
-					})
-				default:
-					_ = json.NewEncoder(w).Encode(M{
-						"kind": "admin#directory#groups",
-						"groups": []M{
-							{"id": "group1", "directMembersCount": "2"},
-							{"id": "group2"},
-						},
-					})
-				}
+	mux.HandleFunc("GET /admin/directory/v1/groups", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("userKey") {
+		case "user1":
+			_ = json.NewEncoder(w).Encode(M{
+				"kind": "admin#directory#groups",
+				"groups": []M{
+					{"id": "group1"},
+					{"id": "group2"},
+				},
 			})
-			r.Get("/{groupKey}/members", func(w http.ResponseWriter, r *http.Request) {
-				switch chi.URLParam(r, "groupKey") {
-				case "group1":
-					_ = json.NewEncoder(w).Encode(M{
-						"members": []M{
-							{
-								"kind":  "admin#directory#member",
-								"id":    "inside-user1",
-								"email": "user1@inside.test",
-								"type":  "USER",
-							},
-							{
-								"kind":  "admin#directory#member",
-								"id":    "outside-user1",
-								"email": "user1@outside.test",
-								"type":  "USER",
-							},
-						},
-					})
-				}
+		default:
+			_ = json.NewEncoder(w).Encode(M{
+				"kind": "admin#directory#groups",
+				"groups": []M{
+					{"id": "group1", "directMembersCount": "2"},
+					{"id": "group2"},
+				},
 			})
-		})
-		r.Route("/users", func(r chi.Router) {
-			r.Get("/", func(w http.ResponseWriter, _ *http.Request) {
-				_ = json.NewEncoder(w).Encode(M{
-					"kind": "admin#directory#users",
-					"users": []M{
-						{
-							"kind":         "admin#directory#user",
-							"id":           "inside-user1",
-							"primaryEmail": "user1@inside.test",
-						},
+		}
+	})
+	mux.HandleFunc("GET /admin/directory/v1/groups/{groupKey}/members", func(w http.ResponseWriter, r *http.Request) {
+		switch r.PathValue("groupKey") {
+		case "group1":
+			_ = json.NewEncoder(w).Encode(M{
+				"members": []M{
+					{
+						"kind":  "admin#directory#member",
+						"id":    "inside-user1",
+						"email": "user1@inside.test",
+						"type":  "USER",
 					},
-				})
+					{
+						"kind":  "admin#directory#member",
+						"id":    "outside-user1",
+						"email": "user1@outside.test",
+						"type":  "USER",
+					},
+				},
 			})
-			r.Get("/{user_id}", func(w http.ResponseWriter, r *http.Request) {
-				switch chi.URLParam(r, "user_id") {
-				case "inside-user1":
-					_ = json.NewEncoder(w).Encode(M{
-						"kind": "admin#directory#user",
-						"id":   "inside-user1",
-						"name": M{
-							"fullName": "User 1",
-						},
-						"primaryEmail": "user1@inside.test",
-					})
-				case "outside-user1":
-					http.Error(w, "forbidden", http.StatusForbidden)
-				default:
-					http.Error(w, "not found", http.StatusNotFound)
-				}
-			})
+		}
+	})
+	mux.HandleFunc("GET /admin/directory/v1/users", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(M{
+			"kind": "admin#directory#users",
+			"users": []M{
+				{
+					"kind":         "admin#directory#user",
+					"id":           "inside-user1",
+					"primaryEmail": "user1@inside.test",
+				},
+			},
 		})
 	})
+	mux.HandleFunc("GET /admin/directory/v1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+		switch r.PathValue("user_id") {
+		case "inside-user1":
+			_ = json.NewEncoder(w).Encode(M{
+				"kind": "admin#directory#user",
+				"id":   "inside-user1",
+				"name": M{
+					"fullName": "User 1",
+				},
+				"primaryEmail": "user1@inside.test",
+			})
+		case "outside-user1":
+			http.Error(w, "forbidden", http.StatusForbidden)
+		default:
+			http.Error(w, "not found", http.StatusNotFound)
+		}
+	})
 
-	return r
+	return mux
 }
 
 func TestProvider_GetDirectory(t *testing.T) {

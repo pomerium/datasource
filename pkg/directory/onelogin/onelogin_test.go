@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/pomerium/datasource/pkg/directory"
@@ -37,9 +35,8 @@ func newMockAPI(srv *httptest.Server, userIDToGroupName map[int]string) http.Han
 	}
 	sort.Ints(allUserIDs)
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Post("/auth/oauth2/v2/token", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /auth/oauth2/v2/token", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "client_id:CLIENTID, client_secret:CLIENTSECRET" {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
@@ -62,94 +59,91 @@ func newMockAPI(srv *httptest.Server, userIDToGroupName map[int]string) http.Han
 			"token_type":    "bearer",
 		})
 	})
-	r.Route("/api/1", func(r chi.Router) {
-		r.Use(func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Header.Get("Authorization") != "bearer:ACCESSTOKEN" {
-					http.Error(w, "forbidden", http.StatusForbidden)
-					return
-				}
-				next.ServeHTTP(w, r)
-			})
-		})
-		r.Get("/groups", func(w http.ResponseWriter, r *http.Request) {
-			var result struct {
-				Pagination struct {
-					NextLink string `json:"next_link"`
-				} `json:"pagination"`
-				Data []M `json:"data"`
-			}
+	api1 := http.NewServeMux()
+	api1.HandleFunc("GET /api/1/groups", func(w http.ResponseWriter, r *http.Request) {
+		var result struct {
+			Pagination struct {
+				NextLink string `json:"next_link"`
+			} `json:"pagination"`
+			Data []M `json:"data"`
+		}
 
-			found := r.URL.Query().Get("after") == ""
-			for i := range allGroups {
-				if found {
-					result.Data = append(result.Data, M{
-						"id":   i,
-						"name": allGroups[i],
-					})
-					break
-				}
-				found = r.URL.Query().Get("after") == fmt.Sprint(i)
-			}
-
-			if len(result.Data) > 0 {
-				nextURL := mustParseURL(srv.URL).ResolveReference(r.URL)
-				q := nextURL.Query()
-				q.Set("after", fmt.Sprint(result.Data[0]["id"]))
-				nextURL.RawQuery = q.Encode()
-				result.Pagination.NextLink = nextURL.String()
-			}
-
-			_ = json.NewEncoder(w).Encode(result)
-		})
-		r.Get("/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
-			userIDToGroupID := map[int]int{}
-			for userID, groupName := range userIDToGroupName {
-				for id, n := range allGroups {
-					if groupName == n {
-						userIDToGroupID[userID] = id
-					}
-				}
-			}
-
-			userID, _ := strconv.Atoi(chi.URLParam(r, "user_id"))
-
-			_ = json.NewEncoder(w).Encode(M{
-				"data": []M{{
-					"id":        userID,
-					"email":     userIDToGroupName[userID] + "@example.com",
-					"group_id":  userIDToGroupID[userID],
-					"firstname": "User",
-					"lastname":  fmt.Sprint(userID),
-				}},
-			})
-		})
-		r.Get("/users", func(w http.ResponseWriter, _ *http.Request) {
-			userIDToGroupID := map[int]int{}
-			for userID, groupName := range userIDToGroupName {
-				for id, n := range allGroups {
-					if groupName == n {
-						userIDToGroupID[userID] = id
-					}
-				}
-			}
-
-			var result []M
-			for _, userID := range allUserIDs {
-				result = append(result, M{
-					"id":        userID,
-					"email":     userIDToGroupName[userID] + "@example.com",
-					"group_id":  userIDToGroupID[userID],
-					"firstname": "User",
-					"lastname":  fmt.Sprint(userID),
+		found := r.URL.Query().Get("after") == ""
+		for i := range allGroups {
+			if found {
+				result.Data = append(result.Data, M{
+					"id":   i,
+					"name": allGroups[i],
 				})
+				break
 			}
-			_ = json.NewEncoder(w).Encode(M{
-				"data": result,
-			})
+			found = r.URL.Query().Get("after") == fmt.Sprint(i)
+		}
+
+		if len(result.Data) > 0 {
+			nextURL := mustParseURL(srv.URL).ResolveReference(r.URL)
+			q := nextURL.Query()
+			q.Set("after", fmt.Sprint(result.Data[0]["id"]))
+			nextURL.RawQuery = q.Encode()
+			result.Pagination.NextLink = nextURL.String()
+		}
+
+		_ = json.NewEncoder(w).Encode(result)
+	})
+	api1.HandleFunc("GET /api/1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+		userIDToGroupID := map[int]int{}
+		for userID, groupName := range userIDToGroupName {
+			for id, n := range allGroups {
+				if groupName == n {
+					userIDToGroupID[userID] = id
+				}
+			}
+		}
+
+		userID, _ := strconv.Atoi(r.PathValue("user_id"))
+
+		_ = json.NewEncoder(w).Encode(M{
+			"data": []M{{
+				"id":        userID,
+				"email":     userIDToGroupName[userID] + "@example.com",
+				"group_id":  userIDToGroupID[userID],
+				"firstname": "User",
+				"lastname":  fmt.Sprint(userID),
+			}},
 		})
 	})
-	return r
+	api1.HandleFunc("GET /api/1/users", func(w http.ResponseWriter, _ *http.Request) {
+		userIDToGroupID := map[int]int{}
+		for userID, groupName := range userIDToGroupName {
+			for id, n := range allGroups {
+				if groupName == n {
+					userIDToGroupID[userID] = id
+				}
+			}
+		}
+
+		var result []M
+		for _, userID := range allUserIDs {
+			result = append(result, M{
+				"id":        userID,
+				"email":     userIDToGroupName[userID] + "@example.com",
+				"group_id":  userIDToGroupID[userID],
+				"firstname": "User",
+				"lastname":  fmt.Sprint(userID),
+			})
+		}
+		_ = json.NewEncoder(w).Encode(M{
+			"data": result,
+		})
+	})
+	mux.HandleFunc("/api/1/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "bearer:ACCESSTOKEN" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		api1.ServeHTTP(w, r)
+	})
+	return mux
 }
 
 func TestProvider_GetDirectory(t *testing.T) {

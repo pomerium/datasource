@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/mitchellh/mapstructure"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -23,14 +22,10 @@ func TestAPI(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	r := mux.NewRouter()
-	r.Path("/core/people").
-		Methods(http.MethodGet).
-		HandlerFunc(serveJSON("testdata/people.json", http.StatusOK))
-	r.Path("/time_off/vacation_requests").
-		Methods(http.MethodGet).
-		HandlerFunc(serveJSON("testdata/vacations.json", http.StatusOK))
-	srv := httptest.NewServer(r)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /core/people", serveJSON("testdata/people.json", http.StatusOK))
+	mux.HandleFunc("GET /time_off/vacation_requests", serveJSON("testdata/vacations.json", http.StatusOK))
+	srv := httptest.NewServer(mux)
 
 	base, err := url.Parse(srv.URL)
 	require.NoError(t, err, srv.URL)

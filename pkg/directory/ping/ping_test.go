@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -47,9 +45,8 @@ func newMockAPI(userIDToGroupIDs map[string][]string) http.Handler {
 		}
 	}
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Post("/ENVIRONMENTID/as/token", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /ENVIRONMENTID/as/token", func(w http.ResponseWriter, r *http.Request) {
 		u, p, _ := r.BasicAuth()
 		if u != "CLIENTID" || p != "CLIENTSECRET" {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -71,80 +68,76 @@ func newMockAPI(userIDToGroupIDs map[string][]string) http.Handler {
 			"token_type":    "bearer",
 		})
 	})
-	r.Route("/v1/environments/ENVIRONMENTID", func(r chi.Router) {
-		r.Get("/groups", func(w http.ResponseWriter, _ *http.Request) {
-			var apiGroups []apiGroup
-			for _, id := range allGroups {
-				apiGroups = append(apiGroups, apiGroup{
-					ID:   id,
-					Name: "Group " + id,
-				})
-			}
-
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(M{
-				"_embedded": M{
-					"groups": apiGroups,
-				},
+	mux.HandleFunc("GET /v1/environments/ENVIRONMENTID/groups", func(w http.ResponseWriter, _ *http.Request) {
+		var apiGroups []apiGroup
+		for _, id := range allGroups {
+			apiGroups = append(apiGroups, apiGroup{
+				ID:   id,
+				Name: "Group " + id,
 			})
-		})
-		r.Route("/users", func(r chi.Router) {
-			r.Get("/{user_id}", func(w http.ResponseWriter, r *http.Request) {
-				userID := chi.URLParam(r, "user_id")
-				groupIDs, ok := userIDToGroupIDs[userID]
-				if !ok {
-					http.NotFound(w, r)
-					return
-				}
+		}
 
-				au := apiUser{
-					ID:    userID,
-					Email: userID + "@example.com",
-					Name: apiUserName{
-						Given:  "Given-" + userID,
-						Middle: "Middle-" + userID,
-						Family: "Family-" + userID,
-					},
-				}
-				if r.URL.Query().Get("include") == "memberOfGroupIDs" {
-					au.MemberOfGroupIDs = groupIDs
-				}
-
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(au)
-			})
-			r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-				filter := r.URL.Query().Get("filter")
-				userIDs, ok := filterToUserIDs[filter]
-				if !ok {
-					http.Error(w, "expected filter", http.StatusBadRequest)
-					return
-				}
-
-				var apiUsers []apiUser
-				for _, id := range userIDs {
-					apiUsers = append(apiUsers, apiUser{
-						ID:            id,
-						Email:         id + "@example.com",
-						EmailVerified: new(id != "user3"),
-						Name: apiUserName{
-							Given:  "Given-" + id,
-							Middle: "Middle-" + id,
-							Family: "Family-" + id,
-						},
-					})
-				}
-
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(M{
-					"_embedded": M{
-						"users": apiUsers,
-					},
-				})
-			})
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(M{
+			"_embedded": M{
+				"groups": apiGroups,
+			},
 		})
 	})
-	return r
+	mux.HandleFunc("GET /v1/environments/ENVIRONMENTID/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+		userID := r.PathValue("user_id")
+		groupIDs, ok := userIDToGroupIDs[userID]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+
+		au := apiUser{
+			ID:    userID,
+			Email: userID + "@example.com",
+			Name: apiUserName{
+				Given:  "Given-" + userID,
+				Middle: "Middle-" + userID,
+				Family: "Family-" + userID,
+			},
+		}
+		if r.URL.Query().Get("include") == "memberOfGroupIDs" {
+			au.MemberOfGroupIDs = groupIDs
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(au)
+	})
+	mux.HandleFunc("GET /v1/environments/ENVIRONMENTID/users", func(w http.ResponseWriter, r *http.Request) {
+		filter := r.URL.Query().Get("filter")
+		userIDs, ok := filterToUserIDs[filter]
+		if !ok {
+			http.Error(w, "expected filter", http.StatusBadRequest)
+			return
+		}
+
+		var apiUsers []apiUser
+		for _, id := range userIDs {
+			apiUsers = append(apiUsers, apiUser{
+				ID:            id,
+				Email:         id + "@example.com",
+				EmailVerified: new(id != "user3"),
+				Name: apiUserName{
+					Given:  "Given-" + id,
+					Middle: "Middle-" + id,
+					Family: "Family-" + id,
+				},
+			})
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(M{
+			"_embedded": M{
+				"users": apiUsers,
+			},
+		})
+	})
+	return mux
 }
 
 func TestProvider_GetDirectory(t *testing.T) {

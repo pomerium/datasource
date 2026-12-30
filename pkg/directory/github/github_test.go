@@ -7,8 +7,6 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/parser"
@@ -21,18 +19,8 @@ type M = map[string]any
 func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !assert.Equal(t, "Basic YWJjOnh5eg==", r.Header.Get("Authorization")) {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	})
-	r.Post("/graphql", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /graphql", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Query string `json:"query"`
 		}
@@ -271,13 +259,13 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 
 		_ = json.NewEncoder(w).Encode(result)
 	})
-	r.Get("/user/orgs", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /user/orgs", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode([]M{
 			{"login": "org1"},
 			{"login": "org2"},
 		})
 	})
-	r.Get("/orgs/{org_id}/teams", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /orgs/{org_id}/teams", func(w http.ResponseWriter, r *http.Request) {
 		teams := map[string][]M{
 			"org1": {
 				{"slug": "team1", "id": 1, "node_id": "nodeid-team1"},
@@ -288,10 +276,10 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 				{"slug": "team4", "id": 4, "node_id": "nodeid-team4"},
 			},
 		}
-		orgID := chi.URLParam(r, "org_id")
+		orgID := r.PathValue("org_id")
 		_ = json.NewEncoder(w).Encode(teams[orgID])
 	})
-	r.Get("/orgs/{org_id}/teams/{team_id}/members", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /orgs/{org_id}/teams/{team_id}/members", func(w http.ResponseWriter, r *http.Request) {
 		members := map[string]map[string][]M{
 			"org1": {
 				"team1": {
@@ -313,21 +301,27 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 				},
 			},
 		}
-		orgID := chi.URLParam(r, "org_id")
-		teamID := chi.URLParam(r, "team_id")
+		orgID := r.PathValue("org_id")
+		teamID := r.PathValue("team_id")
 		_ = json.NewEncoder(w).Encode(members[orgID][teamID])
 	})
-	r.Get("/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		users := map[string]apiUserObject{
 			"user1": {NodeID: "nodeid-user1", Login: "user1", Name: "User 1", Email: "user1@example.com"},
 			"user2": {NodeID: "nodeid-user2", Login: "user2", Name: "User 2", Email: "user2@example.com"},
 			"user3": {NodeID: "nodeid-user3", Login: "user3", Name: "User 3", Email: "user3@example.com"},
 			"user4": {NodeID: "nodeid-user4", Login: "user4", Name: "User 4", Email: "user4@example.com"},
 		}
-		userID := chi.URLParam(r, "user_id")
+		userID := r.PathValue("user_id")
 		_ = json.NewEncoder(w).Encode(users[userID])
 	})
-	return r
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !assert.Equal(t, "Basic YWJjOnh5eg==", r.Header.Get("Authorization")) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func TestProvider_GetDirectory(t *testing.T) {

@@ -4,19 +4,18 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/gorilla/mux"
 	"github.com/rs/zerolog"
 )
 
-// NewServer implements new BambooHR limited data exporter
-func NewServer(emplReq EmployeeRequest, client *http.Client, log zerolog.Logger) *mux.Router {
+// NewServer returns an http.Handler that serves BambooHR employee data.
+func NewServer(emplReq EmployeeRequest, client *http.Client, log zerolog.Logger) http.Handler {
 	srv := apiServer{emplReq, client, log}
 
-	r := mux.NewRouter()
-	r.Path("/employees/all").Methods(http.MethodGet).HandlerFunc(srv.getAllEmployees)
-	r.Path("/employees/available").Methods(http.MethodGet).HandlerFunc(srv.getAvailableEmployees)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /employees/all", srv.getAllEmployees)
+	mux.HandleFunc("GET /employees/available", srv.getAvailableEmployees)
 
-	return r
+	return mux
 }
 
 type apiServer struct {

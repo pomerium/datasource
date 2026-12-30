@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/okta/okta-sdk-golang/v9/okta"
 	"github.com/stretchr/testify/assert"
 
@@ -30,115 +28,105 @@ func newMockOkta(userEmailToGroups map[string][]string) http.Handler {
 		return allGroups
 	}
 
-	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Authorization") != "SSWS APITOKEN" {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/groups", func(w http.ResponseWriter, r *http.Request) {
+		lastUpdated := strings.Contains(r.URL.Query().Get("filter"), "lastUpdated ")
+		var groups []string
+		for group := range getAllGroups() {
+			if lastUpdated && group != "user-updated" {
+				continue
 			}
-			next.ServeHTTP(w, r)
-		})
-	})
-	r.Route("/api/v1", func(r chi.Router) {
-		r.Route("/groups", func(r chi.Router) {
-			r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-				lastUpdated := strings.Contains(r.URL.Query().Get("filter"), "lastUpdated ")
-				var groups []string
-				for group := range getAllGroups() {
-					if lastUpdated && group != "user-updated" {
-						continue
-					}
-					if !lastUpdated && group == "user-updated" {
-						continue
-					}
-					groups = append(groups, group)
-				}
-				sort.Strings(groups)
+			if !lastUpdated && group == "user-updated" {
+				continue
+			}
+			groups = append(groups, group)
+		}
+		sort.Strings(groups)
 
-				var result []M
-				for i := range groups {
+		var result []M
+		for i := range groups {
+			result = append(result, M{
+				"id": groups[i],
+				"profile": M{
+					"name": groups[i] + "-name",
+				},
+				"lastUpdated":           time.Now().UTC().Format(filterDateFormat),
+				"lastMembershipUpdated": time.Now().UTC().Format(filterDateFormat),
+			})
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
+	})
+	mux.HandleFunc("GET /api/v1/groups/{group}/users", func(w http.ResponseWriter, r *http.Request) {
+		group := r.PathValue("group")
+
+		if _, ok := getAllGroups()[group]; !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{
+				"errorCode": "E0000007",
+				"errorSummary": "Not found: {0}",
+				"errorLink": E0000007,
+				"errorId": "sampleE7p0NECLNnSN5z_xLNT",
+				"errorCauses": []
+			}`))
+			return
+		}
+
+		var result []M
+		for email, groups := range userEmailToGroups {
+			for _, g := range groups {
+				if group == g {
 					result = append(result, M{
-						"id": groups[i],
+						"id": email,
 						"profile": M{
-							"name": groups[i] + "-name",
+							"email":     email,
+							"firstName": "first",
+							"lastName":  "last",
 						},
-						"lastUpdated":           time.Now().UTC().Format(filterDateFormat),
-						"lastMembershipUpdated": time.Now().UTC().Format(filterDateFormat),
 					})
 				}
-
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(result)
-			})
-			r.Get("/{group}/users", func(w http.ResponseWriter, r *http.Request) {
-				group := chi.URLParam(r, "group")
-
-				if _, ok := getAllGroups()[group]; !ok {
-					w.WriteHeader(http.StatusNotFound)
-					_, _ = w.Write([]byte(`{
-						"errorCode": "E0000007",
-						"errorSummary": "Not found: {0}",
-						"errorLink": E0000007,
-						"errorId": "sampleE7p0NECLNnSN5z_xLNT",
-						"errorCauses": []
-					}`))
-					return
-				}
-
-				var result []M
-				for email, groups := range userEmailToGroups {
-					for _, g := range groups {
-						if group == g {
-							result = append(result, M{
-								"id": email,
-								"profile": M{
-									"email":     email,
-									"firstName": "first",
-									"lastName":  "last",
-								},
-							})
-						}
-					}
-				}
-				sort.Slice(result, func(i, j int) bool {
-					return result[i]["id"].(string) < result[j]["id"].(string)
-				})
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(result)
-			})
+			}
+		}
+		sort.Slice(result, func(i, j int) bool {
+			return result[i]["id"].(string) < result[j]["id"].(string)
 		})
-		r.Route("/users", func(r chi.Router) {
-			r.Get("/{user_id}/groups", func(w http.ResponseWriter, r *http.Request) {
-				var groups []any
-				for _, nm := range userEmailToGroups[chi.URLParam(r, "user_id")] {
-					obj := map[string]any{
-						"id": nm,
-						"profile": map[string]any{
-							"name": nm,
-						},
-					}
-					groups = append(groups, obj)
-				}
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(groups)
-			})
-			r.Get("/{user_id}", func(w http.ResponseWriter, r *http.Request) {
-				user := map[string]any{
-					"id": chi.URLParam(r, "user_id"),
-					"profile": map[string]any{
-						"email":     chi.URLParam(r, "user_id"),
-						"firstName": "first",
-						"lastName":  "last",
-					},
-				}
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(user)
-			})
-		})
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(result)
 	})
-	return r
+	mux.HandleFunc("GET /api/v1/users/{user_id}/groups", func(w http.ResponseWriter, r *http.Request) {
+		var groups []any
+		for _, nm := range userEmailToGroups[r.PathValue("user_id")] {
+			obj := map[string]any{
+				"id": nm,
+				"profile": map[string]any{
+					"name": nm,
+				},
+			}
+			groups = append(groups, obj)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(groups)
+	})
+	mux.HandleFunc("GET /api/v1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+		user := map[string]any{
+			"id": r.PathValue("user_id"),
+			"profile": map[string]any{
+				"email":     r.PathValue("user_id"),
+				"firstName": "first",
+				"lastName":  "last",
+			},
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(user)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "SSWS APITOKEN" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func TestProvider_GetDirectory(t *testing.T) {

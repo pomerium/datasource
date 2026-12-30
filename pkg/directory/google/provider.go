@@ -2,11 +2,11 @@ package google
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"sync"
 
-	"github.com/hashicorp/go-multierror"
 	"golang.org/x/oauth2/google"
 	admin "google.golang.org/api/admin/directory/v1"
 	"google.golang.org/api/option"
@@ -138,7 +138,7 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 func (p *Provider) getAPIClient(ctx context.Context) (*admin.Service, error) {
 	jsonKey, err := p.cfg.getJSONKey()
 	if err != nil {
-		return nil, multierror.Append(ErrJSONKeyRequired, err)
+		return nil, errors.Join(ErrJSONKeyRequired, err)
 	} else if len(jsonKey) == 0 {
 		return nil, ErrJSONKeyRequired
 	}
