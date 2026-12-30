@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,10 +68,13 @@ func TestAPI(t *testing.T) {
 func TestNewServer(t *testing.T) {
 	t.Parallel()
 
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("unexpected upstream request")
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
+	var upstreamCalls atomic.Int32
+	upstreamMux := http.NewServeMux()
+	upstreamMux.HandleFunc(http.MethodGet+" /core/people", func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalls.Add(1)
+		serveJSON("testdata/people.json")(w, r)
+	})
+	upstream := httptest.NewServer(upstreamMux)
 	t.Cleanup(upstream.Close)
 
 	base, err := url.Parse(upstream.URL)
@@ -92,10 +96,10 @@ func TestNewServer(t *testing.T) {
 	body, err := io.ReadAll(res.Body)
 	require.NoError(t, res.Body.Close())
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, res.StatusCode)
-	assert.Equal(t, "application/json", res.Header.Get("Content-Type"))
+	assert.Equal(t, http.StatusMethodNotAllowed, res.StatusCode)
+	assert.Equal(t, http.MethodGet, res.Header.Get("Allow"))
 	assert.Empty(t, body)
-	assert.Empty(t, logBuf.String())
+	assert.Zero(t, upstreamCalls.Load())
 
 	req, err = http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/employees", nil)
 	require.NoError(t, err)
@@ -103,6 +107,20 @@ func TestNewServer(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, res.Body.Close())
 	assert.Equal(t, http.StatusMethodNotAllowed, res.StatusCode)
+	assert.Zero(t, upstreamCalls.Load())
+
+	req, err = http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/employees", nil)
+	require.NoError(t, err)
+	res, err = srv.Client().Do(req)
+	require.NoError(t, err)
+	body, err = io.ReadAll(res.Body)
+	require.NoError(t, res.Body.Close())
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.Equal(t, "application/json", res.Header.Get("Content-Type"))
+	assert.NotEmpty(t, body)
+	assert.Equal(t, int32(1), upstreamCalls.Load())
+	assert.Empty(t, logBuf.String())
 }
 
 func serveJSON(p string) http.HandlerFunc {
