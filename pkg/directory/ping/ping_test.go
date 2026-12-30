@@ -46,7 +46,7 @@ func newMockAPI(userIDToGroupIDs map[string][]string) http.Handler {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /ENVIRONMENTID/as/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodPost+" /ENVIRONMENTID/as/token", func(w http.ResponseWriter, r *http.Request) {
 		u, p, _ := r.BasicAuth()
 		if u != "CLIENTID" || p != "CLIENTSECRET" {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -68,7 +68,7 @@ func newMockAPI(userIDToGroupIDs map[string][]string) http.Handler {
 			"token_type":    "bearer",
 		})
 	})
-	mux.HandleFunc("GET /v1/environments/ENVIRONMENTID/groups", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /v1/environments/ENVIRONMENTID/groups", func(w http.ResponseWriter, _ *http.Request) {
 		var apiGroups []apiGroup
 		for _, id := range allGroups {
 			apiGroups = append(apiGroups, apiGroup{
@@ -84,7 +84,7 @@ func newMockAPI(userIDToGroupIDs map[string][]string) http.Handler {
 			},
 		})
 	})
-	mux.HandleFunc("GET /v1/environments/ENVIRONMENTID/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /v1/environments/ENVIRONMENTID/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		userID := r.PathValue("user_id")
 		groupIDs, ok := userIDToGroupIDs[userID]
 		if !ok {
@@ -108,7 +108,7 @@ func newMockAPI(userIDToGroupIDs map[string][]string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(au)
 	})
-	mux.HandleFunc("GET /v1/environments/ENVIRONMENTID/users", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /v1/environments/ENVIRONMENTID/users", func(w http.ResponseWriter, r *http.Request) {
 		filter := r.URL.Query().Get("filter")
 		userIDs, ok := filterToUserIDs[filter]
 		if !ok {

@@ -36,7 +36,7 @@ func newMockAPI(srv *httptest.Server, userIDToGroupName map[int]string) http.Han
 	sort.Ints(allUserIDs)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /auth/oauth2/v2/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodPost+" /auth/oauth2/v2/token", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "client_id:CLIENTID, client_secret:CLIENTSECRET" {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
@@ -60,7 +60,7 @@ func newMockAPI(srv *httptest.Server, userIDToGroupName map[int]string) http.Han
 		})
 	})
 	api1 := http.NewServeMux()
-	api1.HandleFunc("GET /api/1/groups", func(w http.ResponseWriter, r *http.Request) {
+	api1.HandleFunc(http.MethodGet+" /api/1/groups", func(w http.ResponseWriter, r *http.Request) {
 		var result struct {
 			Pagination struct {
 				NextLink string `json:"next_link"`
@@ -90,7 +90,7 @@ func newMockAPI(srv *httptest.Server, userIDToGroupName map[int]string) http.Han
 
 		_ = json.NewEncoder(w).Encode(result)
 	})
-	api1.HandleFunc("GET /api/1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	api1.HandleFunc(http.MethodGet+" /api/1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		userIDToGroupID := map[int]int{}
 		for userID, groupName := range userIDToGroupName {
 			for id, n := range allGroups {
@@ -112,7 +112,7 @@ func newMockAPI(srv *httptest.Server, userIDToGroupName map[int]string) http.Han
 			}},
 		})
 	})
-	api1.HandleFunc("GET /api/1/users", func(w http.ResponseWriter, _ *http.Request) {
+	api1.HandleFunc(http.MethodGet+" /api/1/users", func(w http.ResponseWriter, _ *http.Request) {
 		userIDToGroupID := map[int]int{}
 		for userID, groupName := range userIDToGroupName {
 			for id, n := range allGroups {

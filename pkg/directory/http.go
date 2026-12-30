@@ -3,7 +3,6 @@ package directory
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,33 +14,36 @@ import (
 // NewHandler returns an http.Handler that serves directory users and groups.
 func NewHandler(provider Provider) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		err := serve(r.Context(), provider, w, r)
+	mux.HandleFunc(http.MethodGet+" /", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.Header().Set("Allow", http.MethodGet)
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+
+		groups, users, err := provider.GetDirectory(r.Context())
+		if err != nil {
+			http.Error(w, fmt.Sprintf("failed to get directory data: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		// don't serve null, but an empty array instead
+		if groups == nil {
+			groups = make([]Group, 0)
+		}
+		if users == nil {
+			users = make([]User, 0)
+		}
+
+		err = httputil.ServeBundle(w, r, map[string]any{
+			GroupRecordType: groups,
+			UserRecordType:  users,
+		})
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	})
 	return mux
-}
-
-func serve(ctx context.Context, provider Provider, w http.ResponseWriter, r *http.Request) error {
-	groups, users, err := provider.GetDirectory(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get directory data: %w", err)
-	}
-
-	// don't serve null, but an empty array instead
-	if groups == nil {
-		groups = make([]Group, 0)
-	}
-	if users == nil {
-		users = make([]User, 0)
-	}
-
-	return httputil.ServeBundle(w, r, map[string]any{
-		GroupRecordType: groups,
-		UserRecordType:  users,
-	})
 }
 
 func decodeBundle(r io.Reader) (groups []Group, users []User, err error) {

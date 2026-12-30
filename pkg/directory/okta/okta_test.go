@@ -29,7 +29,7 @@ func newMockOkta(userEmailToGroups map[string][]string) http.Handler {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/groups", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /api/v1/groups", func(w http.ResponseWriter, r *http.Request) {
 		lastUpdated := strings.Contains(r.URL.Query().Get("filter"), "lastUpdated ")
 		var groups []string
 		for group := range getAllGroups() {
@@ -58,7 +58,7 @@ func newMockOkta(userEmailToGroups map[string][]string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
 	})
-	mux.HandleFunc("GET /api/v1/groups/{group}/users", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /api/v1/groups/{group}/users", func(w http.ResponseWriter, r *http.Request) {
 		group := r.PathValue("group")
 
 		if _, ok := getAllGroups()[group]; !ok {
@@ -94,7 +94,7 @@ func newMockOkta(userEmailToGroups map[string][]string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
 	})
-	mux.HandleFunc("GET /api/v1/users/{user_id}/groups", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /api/v1/users/{user_id}/groups", func(w http.ResponseWriter, r *http.Request) {
 		var groups []any
 		for _, nm := range userEmailToGroups[r.PathValue("user_id")] {
 			obj := map[string]any{
@@ -108,7 +108,7 @@ func newMockOkta(userEmailToGroups map[string][]string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(groups)
 	})
-	mux.HandleFunc("GET /api/v1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /api/v1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		user := map[string]any{
 			"id": r.PathValue("user_id"),
 			"profile": map[string]any{

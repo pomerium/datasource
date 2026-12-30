@@ -20,7 +20,7 @@ func NewServer(req PeopleRequest, client *http.Client, options ...Option) http.H
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /employees", srv.serveEmployees)
+	mux.HandleFunc(http.MethodGet+" /employees", srv.serveEmployees)
 
 	return mux
 }
@@ -50,6 +50,12 @@ func WithRemoveOnVacation(location *time.Location) Option {
 }
 
 func (srv *apiServer) serveEmployees(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodHead {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	data, err := srv.getEmployeesJSON(r.Context())
 	if err != nil {
 		srv.serveError(w, err, "get employees")

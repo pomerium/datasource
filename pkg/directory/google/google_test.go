@@ -59,14 +59,14 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /token", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(http.MethodPost+" /token", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(M{
 			"access_token":  "ACCESSTOKEN",
 			"token_type":    "Bearer",
 			"refresh_token": "REFRESHTOKEN",
 		})
 	})
-	mux.HandleFunc("GET /admin/directory/v1/groups", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /admin/directory/v1/groups", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("userKey") {
 		case "user1":
 			_ = json.NewEncoder(w).Encode(M{
@@ -86,7 +86,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			})
 		}
 	})
-	mux.HandleFunc("GET /admin/directory/v1/groups/{groupKey}/members", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /admin/directory/v1/groups/{groupKey}/members", func(w http.ResponseWriter, r *http.Request) {
 		switch r.PathValue("groupKey") {
 		case "group1":
 			_ = json.NewEncoder(w).Encode(M{
@@ -107,7 +107,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			})
 		}
 	})
-	mux.HandleFunc("GET /admin/directory/v1/users", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /admin/directory/v1/users", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(M{
 			"kind": "admin#directory#users",
 			"users": []M{
@@ -119,7 +119,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			},
 		})
 	})
-	mux.HandleFunc("GET /admin/directory/v1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /admin/directory/v1/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		switch r.PathValue("user_id") {
 		case "inside-user1":
 			_ = json.NewEncoder(w).Encode(M{

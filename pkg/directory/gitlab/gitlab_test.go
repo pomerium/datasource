@@ -18,13 +18,13 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v4/groups", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /api/v4/groups", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode([]M{
 			{"id": 1, "name": "Group 1"},
 			{"id": 2, "name": "Group 2"},
 		})
 	})
-	mux.HandleFunc("GET /api/v4/groups/{group_name}/members", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /api/v4/groups/{group_name}/members", func(w http.ResponseWriter, r *http.Request) {
 		members := map[string][]M{
 			"1": {
 				{"id": 11, "name": "User 1", "public_email": "user1@example.com"},

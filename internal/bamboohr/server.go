@@ -1,6 +1,7 @@
 package bamboohr
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -12,8 +13,8 @@ func NewServer(emplReq EmployeeRequest, client *http.Client, log zerolog.Logger)
 	srv := apiServer{emplReq, client, log}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /employees/all", srv.getAllEmployees)
-	mux.HandleFunc("GET /employees/available", srv.getAvailableEmployees)
+	mux.HandleFunc(http.MethodGet+" /employees/all", srv.serveEmployees(GetAllEmployees))
+	mux.HandleFunc(http.MethodGet+" /employees/available", srv.serveEmployees(GetAvailableEmployees))
 
 	return mux
 }
@@ -24,28 +25,24 @@ type apiServer struct {
 	zerolog.Logger
 }
 
-func (srv *apiServer) getAllEmployees(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+func (srv *apiServer) serveEmployees(
+	fetch func(context.Context, *http.Client, EmployeeRequest) ([]Employee, error),
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 
-	employees, err := GetAllEmployees(ctx, srv.Client, srv.EmployeeRequest)
-	if err != nil {
-		srv.serveError(w, err, "get employees")
-		return
+		employees, err := fetch(r.Context(), srv.Client, srv.EmployeeRequest)
+		if err != nil {
+			srv.serveError(w, err, "get employees")
+			return
+		}
+
+		srv.serveJSON(w, employees)
 	}
-
-	srv.serveJSON(w, employees)
-}
-
-func (srv *apiServer) getAvailableEmployees(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	employees, err := GetAvailableEmployees(ctx, srv.Client, srv.EmployeeRequest)
-	if err != nil {
-		srv.serveError(w, err, "get employees")
-		return
-	}
-
-	srv.serveJSON(w, employees)
 }
 
 func (srv *apiServer) serveError(w http.ResponseWriter, err error, msg string) {

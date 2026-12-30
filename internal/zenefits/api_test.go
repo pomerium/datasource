@@ -1,7 +1,9 @@
 package zenefits_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -23,9 +25,10 @@ func TestAPI(t *testing.T) {
 
 	ctx := t.Context()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /core/people", serveJSON("testdata/people.json", http.StatusOK))
-	mux.HandleFunc("GET /time_off/vacation_requests", serveJSON("testdata/vacations.json", http.StatusOK))
+	mux.HandleFunc(http.MethodGet+" /core/people", serveJSON("testdata/people.json"))
+	mux.HandleFunc(http.MethodGet+" /time_off/vacation_requests", serveJSON("testdata/vacations.json"))
 	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
 
 	base, err := url.Parse(srv.URL)
 	require.NoError(t, err, srv.URL)
@@ -61,15 +64,54 @@ func TestAPI(t *testing.T) {
 	})
 }
 
-func serveJSON(p string, statusCode int) func(w http.ResponseWriter, r *http.Request) {
+func TestNewServer(t *testing.T) {
+	t.Parallel()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("unexpected upstream request")
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(upstream.Close)
+
+	base, err := url.Parse(upstream.URL)
+	require.NoError(t, err)
+
+	var logBuf bytes.Buffer
+	h := zenefits.NewServer(
+		zenefits.PeopleRequest{Auth: zenefits.Auth{BaseURL: base}},
+		upstream.Client(),
+		zenefits.WithLogger(zerolog.New(&logBuf)),
+	)
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodHead, srv.URL+"/employees", nil)
+	require.NoError(t, err)
+	res, err := srv.Client().Do(req)
+	require.NoError(t, err)
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, res.Body.Close())
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.StatusCode)
+	assert.Equal(t, "application/json", res.Header.Get("Content-Type"))
+	assert.Empty(t, body)
+	assert.Empty(t, logBuf.String())
+
+	req, err = http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/employees", nil)
+	require.NoError(t, err)
+	res, err = srv.Client().Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+	assert.Equal(t, http.StatusMethodNotAllowed, res.StatusCode)
+}
+
+func serveJSON(p string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		data, err := os.ReadFile(p)
 		if err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(err.Error()))
+			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
-		w.WriteHeader(statusCode)
 		_, _ = w.Write(data)
 	}
 }

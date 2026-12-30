@@ -2,7 +2,6 @@ package google
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"sync"
@@ -138,7 +137,7 @@ func (p *Provider) GetDirectory(ctx context.Context) ([]directory.Group, []direc
 func (p *Provider) getAPIClient(ctx context.Context) (*admin.Service, error) {
 	jsonKey, err := p.cfg.getJSONKey()
 	if err != nil {
-		return nil, errors.Join(ErrJSONKeyRequired, err)
+		return nil, fmt.Errorf("%w: %w", ErrJSONKeyRequired, err)
 	} else if len(jsonKey) == 0 {
 		return nil, ErrJSONKeyRequired
 	}

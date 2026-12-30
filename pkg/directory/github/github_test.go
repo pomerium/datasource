@@ -20,7 +20,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 	t.Helper()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /graphql", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodPost+" /graphql", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Query string `json:"query"`
 		}
@@ -259,13 +259,13 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 
 		_ = json.NewEncoder(w).Encode(result)
 	})
-	mux.HandleFunc("GET /user/orgs", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /user/orgs", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode([]M{
 			{"login": "org1"},
 			{"login": "org2"},
 		})
 	})
-	mux.HandleFunc("GET /orgs/{org_id}/teams", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /orgs/{org_id}/teams", func(w http.ResponseWriter, r *http.Request) {
 		teams := map[string][]M{
 			"org1": {
 				{"slug": "team1", "id": 1, "node_id": "nodeid-team1"},
@@ -279,7 +279,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 		orgID := r.PathValue("org_id")
 		_ = json.NewEncoder(w).Encode(teams[orgID])
 	})
-	mux.HandleFunc("GET /orgs/{org_id}/teams/{team_id}/members", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /orgs/{org_id}/teams/{team_id}/members", func(w http.ResponseWriter, r *http.Request) {
 		members := map[string]map[string][]M{
 			"org1": {
 				"team1": {
@@ -305,7 +305,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 		teamID := r.PathValue("team_id")
 		_ = json.NewEncoder(w).Encode(members[orgID][teamID])
 	})
-	mux.HandleFunc("GET /users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodGet+" /users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		users := map[string]apiUserObject{
 			"user1": {NodeID: "nodeid-user1", Login: "user1", Name: "User 1", Email: "user1@example.com"},
 			"user2": {NodeID: "nodeid-user2", Login: "user2", Name: "User 2", Email: "user2@example.com"},

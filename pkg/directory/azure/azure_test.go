@@ -22,7 +22,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 
 	mux := http.NewServeMux()
 	tokenCount := 0
-	mux.HandleFunc("POST /DIRECTORY_ID/oauth2/v2.0/token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(http.MethodPost+" /DIRECTORY_ID/oauth2/v2.0/token", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "CLIENT_ID", r.FormValue("client_id"))
 		assert.Equal(t, "CLIENT_SECRET", r.FormValue("client_secret"))
 		assert.Equal(t, defaultLoginScope, r.FormValue("scope"))
@@ -36,7 +36,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 		})
 	})
 	v1 := http.NewServeMux()
-	v1.HandleFunc("GET /v1.0/groups/delta", func(w http.ResponseWriter, _ *http.Request) {
+	v1.HandleFunc(http.MethodGet+" /v1.0/groups/delta", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(M{
 			"value": []M{
 				{
@@ -59,7 +59,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			},
 		})
 	})
-	v1.HandleFunc("GET /v1.0/servicePrincipals/delta", func(w http.ResponseWriter, _ *http.Request) {
+	v1.HandleFunc(http.MethodGet+" /v1.0/servicePrincipals/delta", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(M{
 			"value": []M{
 				{
@@ -74,7 +74,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 		})
 	})
 	var userCallCount atomic.Int64
-	v1.HandleFunc("GET /v1.0/users/delta", func(w http.ResponseWriter, _ *http.Request) {
+	v1.HandleFunc(http.MethodGet+" /v1.0/users/delta", func(w http.ResponseWriter, _ *http.Request) {
 		if userCallCount.Add(1) < 3 {
 			w.Header().Set("Retry-After", "1")
 			http.Error(w, "too many requests", http.StatusTooManyRequests)
@@ -89,7 +89,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			},
 		})
 	})
-	v1.HandleFunc("GET /v1.0/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
+	v1.HandleFunc(http.MethodGet+" /v1.0/users/{user_id}", func(w http.ResponseWriter, r *http.Request) {
 		switch r.PathValue("user_id") {
 		case "user-1":
 			_ = json.NewEncoder(w).Encode(M{"id": "user-1", "displayName": "User 1", "mail": "user1@example.com"})
@@ -97,7 +97,7 @@ func newMockAPI(t *testing.T, _ *httptest.Server) http.Handler {
 			http.Error(w, "not found", http.StatusNotFound)
 		}
 	})
-	v1.HandleFunc("GET /v1.0/users/{user_id}/transitiveMemberOf", func(w http.ResponseWriter, r *http.Request) {
+	v1.HandleFunc(http.MethodGet+" /v1.0/users/{user_id}/transitiveMemberOf", func(w http.ResponseWriter, r *http.Request) {
 		switch r.PathValue("user_id") {
 		case "user-1":
 			switch r.URL.Query().Get("page") {

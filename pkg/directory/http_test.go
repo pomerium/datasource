@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHandler(t *testing.T) {
@@ -130,5 +132,41 @@ func TestHandler(t *testing.T) {
 
 		assert.NotNil(t, groups)
 		assert.NotNil(t, users)
+	})
+	t.Run("methods", func(t *testing.T) {
+		t.Parallel()
+
+		var calls atomic.Int32
+		h := NewHandler(ProviderFunc(func(_ context.Context) ([]Group, []User, error) {
+			calls.Add(1)
+			return nil, nil, nil
+		}))
+		srv := httptest.NewServer(h)
+		t.Cleanup(srv.Close)
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodHead, srv.URL+"/", nil)
+		require.NoError(t, err)
+		res, err := srv.Client().Do(req)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		assert.Equal(t, http.StatusMethodNotAllowed, res.StatusCode)
+		assert.Equal(t, http.MethodGet, res.Header.Get("Allow"))
+		assert.Zero(t, calls.Load())
+
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/", nil)
+		require.NoError(t, err)
+		res, err = srv.Client().Do(req)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		assert.Equal(t, http.StatusMethodNotAllowed, res.StatusCode)
+		assert.Zero(t, calls.Load())
+
+		req, err = http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/", nil)
+		require.NoError(t, err)
+		res, err = srv.Client().Do(req)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		assert.Equal(t, http.StatusOK, res.StatusCode)
+		assert.Equal(t, int32(1), calls.Load())
 	})
 }

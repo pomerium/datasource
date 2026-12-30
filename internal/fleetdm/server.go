@@ -26,7 +26,7 @@ func NewServer(opts ...Option) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", srv.getIndexHandler)
+	mux.HandleFunc(http.MethodGet+" /{$}", srv.getIndexHandler)
 
 	return mux, nil
 }
